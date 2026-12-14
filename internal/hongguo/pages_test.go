@@ -210,3 +210,37 @@ func TestDiscardedCandidatesReleaseBudget(t *testing.T) {
 		t.Fatal("second page", err)
 	}
 }
+
+func TestWriterRetryAndCacheExpiry(t *testing.T) {
+	db, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	w := newWriter(1)
+	w.push(store.Card{ID: "a", Title: "first"})
+	w.push(store.Card{ID: "a", Title: "latest"})
+	w.push(store.Card{ID: "b", Title: "later"})
+	go w.run(db)
+	deadline := time.Now().Add(2 * time.Second)
+	for len(w.ids) > 0 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	w.push(store.Card{ID: "b", Title: "later"})
+	close(w.ids)
+	<-w.done
+	if w.skipped.Load() != 1 || w.failed.Load() != 0 {
+		t.Fatal("write queue counters")
+	}
+	for id, title := range map[string]string{"a": "latest", "b": "later"} {
+		card, e := db.Card(t.Context(), id)
+		if e != nil || card.Title != title {
+			t.Fatal("missing update", id, e)
+		}
+	}
+	c := newCache(config.Config{Entries: 2, MemoryMB: 1, PlayMB: 1})
+	c.put("x", []byte("stale"), -time.Second, true)
+	if c.get("x") != nil || c.playBytes != 0 || c.bytes != 0 {
+		t.Fatal("expired metadata retained")
+	}
+}

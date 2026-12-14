@@ -86,4 +86,4 @@ media_check baseline /samples/representative.mp4 --reserve-mib 512 --timeout 300
 
 所有修改在本地工作区完成。运行测试后提交到 GitHub 的 main 分支。服务器仅对干净检出执行快进拉取，核对目标提交再构建镜像。若测试失败，回到本地修复并重新推送。不要在服务器上编辑受版本控制的文件。将样本、密钥与内部报告放在仓库和站点公开路径之外。
 
-常驻 API 仅监听宿主机回环地址。诊断使用一次性 Compose 任务。原始报告不随源码公开。验收结果及限制见[阶段记录](docs/phase0-results.md)。
+常驻 API 仅监听宿主机回环地址。诊断使用一次性 Compose 任务。原始报告不随源码公开。验收结果及限制见 [Phase 0 记录](docs/phase0-results.md) 和 [Phase 1 记录](docs/phase1-results.md)。
