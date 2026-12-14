@@ -10,7 +10,7 @@ FROM mwader/static-ffmpeg:7.1.1@sha256:11a44711684c0b9f754c047dcd64235b8b52deab2
 FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 COPY --from=media /ffmpeg /ffprobe /usr/local/bin/
 COPY --from=builder /out/hgweb /usr/local/bin/
-COPY scripts/*.py scripts/phase0-smoke.sh /tools/
+COPY scripts/*.py scripts/*.sh /tools/
 ENV PYTHONDONTWRITEBYTECODE=1
 WORKDIR /tmp
 USER 10001:10001

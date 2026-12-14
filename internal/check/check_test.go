@@ -164,3 +164,14 @@ func TestSelectEpisodes(t *testing.T) {
 		t.Fatal("counted duplicates or disabled entries")
 	}
 }
+
+func TestCodecMetadata(t *testing.T) {
+	for tag, want := range map[string]string{"frmahvc1": "hevc", "frmaavc1": "h264", "frmavvc1": "vvc", "unrelated": "unknown"} {
+		if got := mp4Codec([]byte(tag)); got != want {
+			t.Fatalf("%s: %s", tag, got)
+		}
+	}
+	if describe(model.Stream{Codec: "ByteVC1"}).SDKCodec != "bytevc1" || describe(model.Stream{Codec: "SECRET"}).SDKCodec != "" {
+		t.Fatal("unexpected codec passthrough")
+	}
+}

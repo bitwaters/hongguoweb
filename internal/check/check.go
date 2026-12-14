@@ -2,6 +2,7 @@ package check
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -55,6 +56,7 @@ type Runner struct {
 
 type Variant struct {
 	Codec      string `json:"codec"`
+	SDKCodec   string `json:"sdk_codec,omitempty"`
 	Container  string `json:"container"`
 	Protection string `json:"protection"`
 	Width      int    `json:"width"`
@@ -93,6 +95,8 @@ type Report struct {
 func describe(s model.Stream) Variant {
 	v := Variant{Width: s.Width, Height: s.Height, Container: "unknown", Protection: "clear", Codec: "unknown"}
 	switch strings.ToLower(s.Codec) {
+	case "bytevc1", "bytevc2":
+		v.SDKCodec = strings.ToLower(s.Codec)
 	case "h264", "h.264", "avc", "avc1":
 		v.Codec = "h264"
 	case "h265", "h.265", "hevc", "hev1", "hvc1":
@@ -135,7 +139,20 @@ func classify(err error) string {
 
 // Verify a bounded ISO BMFF prefix. A successful status or a CDN error
 // page with a video Content-Type is insufficient evidence.
-func probe(ctx context.Context, c *http.Client, raw string) string {
+func mp4Codec(header []byte) string {
+	// Encrypted MP4 uses a frma box to identify the original sample format.
+	// Inspect clear container metadata only, never infer a codec from resolution.
+	for _, item := range []struct{ tag, codec string }{
+		{"hvc1", "hevc"}, {"hev1", "hevc"}, {"avc1", "h264"}, {"avc3", "h264"}, {"vvc1", "vvc"}, {"vvi1", "vvc"},
+	} {
+		if bytes.Contains(header, []byte("frma"+item.tag)) {
+			return item.codec
+		}
+	}
+	return "unknown"
+}
+
+func probe(ctx context.Context, c *http.Client, raw string, selected *Variant) string {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
 	if err != nil || req.URL.Hostname() == "" || req.URL.User != nil || (req.URL.Scheme != "http" && req.URL.Scheme != "https") {
 		return "invalid_url"
@@ -153,13 +170,19 @@ func probe(ctx context.Context, c *http.Client, raw string) string {
 	if resp.StatusCode == 206 && !strings.HasPrefix(resp.Header.Get("Content-Range"), "bytes 0-") {
 		return "bad_range"
 	}
-	var buf [512]byte
-	if _, err := io.ReadFull(resp.Body, buf[:]); err != nil {
+	buf, err := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	if err != nil || len(buf) < 512 {
 		return "short_body"
 	}
 	size := binary.BigEndian.Uint32(buf[:4])
-	if size < 16 || size > 4096 || string(buf[4:8]) != "ftyp" {
+	if size < 16 || int(size) > len(buf) || string(buf[4:8]) != "ftyp" {
 		return "invalid_media"
+	}
+	if codec := mp4Codec(buf); codec != "unknown" {
+		selected.Codec = codec
+	}
+	if selected.Codec == "unknown" && selected.SDKCodec != "" {
+		selected.Codec = selected.SDKCodec
 	}
 	return "ok"
 }
@@ -216,7 +239,7 @@ func (r *Runner) runOne(parent context.Context, lane, index int, id string) (s S
 	}
 	v := describe(chosen)
 	s.Selected = &v
-	s.CDN = probe(ctx, r.media, chosen.URL)
+	s.CDN = probe(ctx, r.media, chosen.URL, &v)
 	if s.CDN != "ok" {
 		s.Failure = "cdn"
 		return

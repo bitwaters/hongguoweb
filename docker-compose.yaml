@@ -30,3 +30,10 @@ services:
     profiles: [authorized]
     network_mode: none
     entrypoint: ["python3", "/tools/phase0.py"]
+  portrait:
+    <<: *runtime
+    profiles: [benchmark]
+    network_mode: none
+    tmpfs:
+      - /tmp:size=384m,mode=1777
+    entrypoint: ["sh", "/tools/portrait.sh"]

@@ -7,4 +7,4 @@
 !internal/**/*.go
 !scripts/
 !scripts/*.py
-!scripts/phase0-smoke.sh
+!scripts/*.sh

@@ -17,6 +17,8 @@ docker compose run --rm --no-deps smoke
 
 Compose 固定镜像摘要和 FFmpeg 7.1.1。smoke 在断网、非 root、2 CPU、2 GiB 内存的临时容器里生成合成样本，验证明文、纯视频、10 位 HEVC、AC3 转 AAC、加密 HEVC、错误测试密钥和 VVC。单路和双路使用 92 秒低分辨率合成片，只检查工具流程。正常完成后容器自动退出。
 
+用 `docker compose run --rm -T portrait` 在相同 CPU 和内存限制下另测 92 秒 1080×1920、24 fps HEVC 合成片。默认测双路投产；双路不达标时用 `docker compose run --rm -T portrait --lanes 1` 做单路复测。该样本循环使用自制的短测试图，不能代表真实剧集的全部复杂度。
+
 ## 真实上游诊断
 
 只对允许测试的内容运行。在受限目录保存报告，禁止提交样本、密钥或配置。按需设置 OHG_API_PROXY、OHG_MEDIA_PROXY 和 OHG_SIGNER_URL。默认内置签名，独立 API 与媒体网络路径；诊断不在失败后自动更换设备。外置签名故障报告 signer，不回退。
@@ -29,7 +31,7 @@ docker compose run --rm -T check hgweb check -series "$SERIES_ID" > reports/upst
 docker compose run --rm -T check < samples/episodes.txt > reports/upstream.json
 ```
 
-剧目模式只选列表中标记可播放的前 20 个不同分集。第一端串行 10 集，另两端并发各 5 集。单次 15 秒包含解析与 CDN 读取。选择最高档非 DASH、非 HLS 文件，检查 HTTP 状态和 MP4 前缀，仅取开头 512 字节用于判断，不保存原片、不提取密钥。报告保留序号、能力与分类，不包含原始地址。退出码 0 表示本轮通过，1 表示未达标，2 表示参数、输入或初始化错误。单集成功也不会令 upstream_passed 为真。
+剧目模式只选列表中标记可播放的前 20 个不同分集。第一端串行 10 集，另两端并发各 5 集。单次 15 秒包含解析与 CDN 读取。选择最高档非 DASH、非 HLS 文件，检查 HTTP 状态和 MP4 前缀，最多读取开头 4 KiB，并检查可见的原始编码标记，不保存原片、不提取密钥。报告保留序号、能力与分类，不包含原始地址。退出码 0 表示本轮通过，1 表示未达标，2 表示参数、输入或初始化错误。单集成功也不会令 upstream_passed 为真。
 
 ## 媒体与资源验收
 
