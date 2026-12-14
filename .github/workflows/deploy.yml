@@ -1,0 +1,48 @@
+name: Production
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: "Preflight, deploy tested main, or restore previous image"
+        required: true
+        type: choice
+        default: preflight
+        options: [preflight, deploy, rollback]
+      previous_image:
+        description: "Rollback only - sha256 digest from preflight"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+concurrency:
+  group: hgweb-production
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && inputs.operation == 'deploy'
+    uses: ./.github/workflows/ci.yml
+  release:
+    needs: verify
+    if: >-
+      always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      (inputs.operation == 'preflight' || inputs.operation == 'rollback' ||
+      (inputs.operation == 'deploy' && needs.verify.result == 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Contact restricted deployment command
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          OPERATION: ${{ inputs.operation }}
+          PREVIOUS: ${{ inputs.previous_image }}
+        run: bash scripts/deploy/connect.sh
