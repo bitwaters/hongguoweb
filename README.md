@@ -4,6 +4,18 @@
 
 [架构](docs/implementation-plan.md) · [开发任务](openspec/changes/implement-hgweb/tasks.md) · [准入条件](openspec/changes/implement-hgweb/specs/upstream-readiness/spec.md)
 
+## Codex Cloud 开发
+
+先读 [开发规则](AGENTS.md)、[项目状态](docs/project-status.md) 与 [云端配置](docs/codex-cloud.md)。首次执行以下命令，最后一条在前台启动开发 API。
+
+```sh
+bash scripts/codex/setup.sh
+bash scripts/codex/test.sh
+bash scripts/codex/start.sh
+```
+
+[开发流程](docs/development-workflow.md) · [测试](docs/testing.md) · [发布和回退](docs/deployment.md) · [决策](docs/decisions.md) · [Phase 1.5](openspec/changes/migrate-codex-cloud/tasks.md)
+
 ## 后端启动和检查
 
 ```sh
@@ -84,6 +96,6 @@ media_check baseline /samples/representative.mp4 --reserve-mib 512 --timeout 300
 
 ## 部署流程
 
-所有修改在本地工作区完成。运行测试后提交到 GitHub 的 main 分支。服务器仅对干净检出执行快进拉取，核对目标提交再构建镜像。若测试失败，回到本地修复并重新推送。不要在服务器上编辑受版本控制的文件。将样本、密钥与内部报告放在仓库和站点公开路径之外。
+所有修改在本地或 Cloud 开发工作区完成。开发分支经 PR 和测试合入 main，生产发布单独手动触发。服务器仅对干净检出执行快进拉取，核对目标提交再构建镜像。若测试失败，回到本地修复并重新推送。不要在服务器上编辑受版本控制的文件。将样本、密钥与内部报告放在仓库和站点公开路径之外。
 
 常驻 API 仅监听宿主机回环地址。诊断使用一次性 Compose 任务。原始报告不随源码公开。验收结果及限制见 [Phase 0 记录](docs/phase0-results.md) 和 [Phase 1 记录](docs/phase1-results.md)。

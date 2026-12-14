@@ -1,0 +1,9 @@
+{
+  "name": "hgweb-development-tools",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@fission-ai/openspec": "1.8.0",
+    "pnpm": "10.33.1"
+  }
+}
