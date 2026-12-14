@@ -11,3 +11,7 @@
 ## 保留限制
 
 保持单路转码。冷缓存到第 90 秒约需 56 秒。官网剧目已验证公开资料与协商，合成样本已验证转码，未配置受保护正片密钥。生产 HTTPS、客户端实际播放、硬配额和备份恢复尚待后续阶段验收。详见 [Phase 0](phase0-results.md) 和 [Phase 1](phase1-results.md)。
+
+## 迁移准备记录
+
+[PR #1](https://github.com/bitwaters/hongguoweb/pull/1) 已验证 GitHub 的两类检查。main 启用 PR 和必需检查，production 只允许 main，由仓库所有者审批。当前仍需在账号中发布专用 Cloud 环境并验收新任务。生产专用身份和实际部署演练独立进行，不阻塞无凭据的 Cloud 开发。

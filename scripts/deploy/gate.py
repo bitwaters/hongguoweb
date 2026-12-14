@@ -32,7 +32,7 @@ def git(*args):
 
 
 def current():
-    cid = run(*COMPOSE, "ps", "-q", "api")
+    cid = run(*COMPOSE, "ps", "--all", "-q", "api")
     require(re.fullmatch("[a-f0-9]{12,64}", cid), "Expected a single API container")
     image = run("docker", "inspect", "-f", "{{.Image}}", cid)
     require(re.fullmatch(IMAGE, image), "Invalid image ID")
@@ -50,6 +50,11 @@ def activate(image, online=False):
         "--wait", "--wait-timeout", "90", "api")
     require(current() == image, "Unexpected running image")
     smoke(online)
+
+
+def check_target(target):
+    upstream = git("ls-remote", "origin", "refs/heads/main").split()
+    require(upstream == [target, "refs/heads/main"], "main advanced, rerun on latest main")
 
 
 def release(line):
@@ -70,13 +75,13 @@ def release(line):
         require(requested != old, "Already running this image")
         candidate = requested
     else:
-        smoke()
-        upstream = git("ls-remote", "origin", "refs/heads/main").split()
-        require(upstream == [target, "refs/heads/main"], "main advanced, rerun on latest main")
         if action == "preflight":
             print("Checkout", git("rev-parse", "HEAD"))
             print("Previous image", run("docker", "image", "ls", "--no-trunc",
-                                        "--format", "{{.ID}}", PREVIOUS) or "none")
+                                        "--format", "{{.ID}}", PREVIOUS) or "none", flush=True)
+        smoke()
+        check_target(target)
+        if action == "preflight":
             return
         git("fetch", "--no-tags", "origin", "main")
         require(git("rev-parse", "FETCH_HEAD") == target, "Unexpected fetched SHA")
@@ -89,6 +94,9 @@ def release(line):
         run(*COMPOSE, "build", "api")
         candidate = run("docker", "image", "inspect", "-f", "{{.Id}}", LIVE)
         require(re.fullmatch(IMAGE, candidate), "Build produced no image")
+        # A second merge may have landed during a long image build.
+        check_target(target)
+        require(current() == old, "Running version changed during build")
         if candidate == old:
             smoke(online=True)
             print("Image unchanged, checks passed")

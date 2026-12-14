@@ -59,6 +59,15 @@ class GateTest(unittest.TestCase):
                 gate.release(request)
         self.assertEqual(self.commands, [])
 
+    def test_main_moves_during_build(self):
+        def advance(*args):
+            if "build" in args:
+                self.remote = "c" * 40
+            return self.run_command(*args)
+        with patch.object(gate, "run", advance), self.assertRaisesRegex(RuntimeError, "advanced"):
+            gate.release("deploy " + SHA + " -")
+        self.assertFalse(any("up" in cmd for cmd in self.commands))
+
     def test_success(self):
         gate.release("deploy " + SHA + " -")
         self.assertEqual(self.live, NEW)
