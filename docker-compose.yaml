@@ -13,6 +13,7 @@ x-runtime: &runtime
 
 services:
   smoke:
+    profiles: [diagnostic]
     <<: *runtime
     build: .
     network_mode: none
@@ -37,3 +38,46 @@ services:
     tmpfs:
       - /tmp:size=384m,mode=1777
     entrypoint: ["sh", "/tools/portrait.sh"]
+
+  api:
+    <<: *runtime
+    image: hgweb:phase1
+    build: .
+    command: ["hgweb", "serve"]
+    environment:
+      LISTEN_ADDR: 0.0.0.0:8080
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-https://localhost}
+      DEV_INSECURE_COOKIE: ${DEV_INSECURE_COOKIE:-false}
+      DATA_DIR: /app/data
+      CACHE_DIR: /app/cache
+      MAX_TRANSCODE_JOBS: 1
+      OHG_API_PROXY: ${OHG_API_PROXY:-}
+      OHG_MEDIA_PROXY: ${OHG_MEDIA_PROXY:-}
+      OHG_SIGNER_URL: ${OHG_SIGNER_URL:-}
+    ports:
+      - "127.0.0.1:${HGWEB_PORT:-8080}:8080"
+    volumes:
+      - data:/app/data
+      - cache:/app/cache
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+  verify:
+    <<: *runtime
+    image: hgweb:verify
+    profiles: [diagnostic]
+    build:
+      context: .
+      target: verification
+    network_mode: none
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+
+volumes:
+  data:
+  cache:

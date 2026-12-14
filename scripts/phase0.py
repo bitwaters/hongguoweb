@@ -227,6 +227,17 @@ def baseline(args):
     info = probe(src, input_args(src, None))
     require(info["seconds"] > 90, "must_exceed_90s")
     require(0 < args.reserve_mib < 2048 and args.timeout > 0, "invalid_limits")
+    if args.regression:
+        digest = hashlib.sha256(src.read_bytes()).hexdigest()
+        require(digest == "3aa0442abd8171ff14b702ac534fe021b34003a14b4ba009430e63d9aed5df52",
+                "sample_mismatch")
+        require(args.reserve_mib == 512 and args.timeout == 300, "limits_mismatch")
+        run = measure(src, info, 1, args.timeout, args.reserve_mib)
+        lane = run["lanes"][0]
+        passed = (run["passed"] and lane["first_s"] <= 1.955 and
+                  lane["wait90_s"] <= 63.755 and lane["speed"] >= 1.344)
+        return dict(kind="regression", sample_sha256=digest, run=run, passed=passed,
+                    cpu_max=limit("cpu.max"), memory_max=limit("memory.max"))
     runs = {}
     for count in (1, 2):
         try:
@@ -266,6 +277,7 @@ def main():
     b.add_argument("input", type=Path)
     b.add_argument("--reserve-mib", type=int, default=512)
     b.add_argument("--timeout", type=int, default=300)
+    b.add_argument("--regression", action="store_true", help="check the Phase 0 target portrait baseline (single lane)")
     b.add_argument("--lanes", type=int, choices=(1, 2), default=2)
     args = ap.parse_args()
     os.umask(0o077)

@@ -10,6 +10,9 @@ import (
 	"os/signal"
 	"syscall"
 
+	"log/slog"
+
+	"hgweb/internal/api"
 	"hgweb/internal/check"
 )
 
@@ -22,7 +25,15 @@ func main() {
 
 func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 	usage := func() {
-		fmt.Fprintln(errOut, "Usage: hgweb check (-episodes FILE | -series ID)\nOne authorized episode ID per line (1 smoke, 20 batch). Use - for stdin.")
+		fmt.Fprintln(errOut, "Usage: hgweb serve | hgweb check (-episodes FILE | -series ID)\nOne authorized episode ID per line (1 smoke, 20 batch). Use - for stdin.")
+	}
+	if len(args) == 1 && args[0] == "serve" {
+		slog.SetDefault(slog.New(slog.NewJSONHandler(errOut, nil)))
+		if err := api.Serve(ctx); err != nil {
+			slog.Error("serve", "error", err)
+			return 1
+		}
+		return 0
 	}
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
 		usage()

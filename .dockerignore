@@ -8,3 +8,4 @@
 !scripts/
 !scripts/*.py
 !scripts/*.sh
+!internal/store/schema.sql

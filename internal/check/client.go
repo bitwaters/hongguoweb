@@ -116,3 +116,12 @@ func New(cfg Config) (*Runner, error) {
 	}
 	return r, nil
 }
+
+// Clients shares the diagnostic's SDK and transport configuration with serve.
+func Clients(cfg Config) (*sdk.Client, *http.Client, error) {
+	r, e := New(cfg)
+	if e != nil {
+		return nil, nil, e
+	}
+	return r.catalog, r.media, nil
+}

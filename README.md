@@ -1,12 +1,33 @@
 # hgweb
 
-单实例自托管短剧项目。当前交付 Phase 0 诊断工具与离线媒体验收脚本。尚未提供常驻网页服务或 HTTP 端口。
+单实例自托管短剧项目。当前提供常驻 HTTP 后端、SQLite 剧库与设备状态、媒体网关及独立诊断工具。网页和播放器在 Phase 2 开发。
 
 [架构](docs/implementation-plan.md) · [开发任务](openspec/changes/implement-hgweb/tasks.md) · [准入条件](openspec/changes/implement-hgweb/specs/upstream-readiness/spec.md)
 
+## 后端启动和检查
+
+```sh
+docker compose build api verify
+docker compose up -d --no-build --wait api
+docker compose exec -T api python3 /tools/api-smoke.py
+docker compose run --rm -T --no-deps verify
+```
+
+默认宿主机端口为 `127.0.0.1:8080`，用 `HGWEB_PORT` 调整。健康检查为 `GET /health`。目前没有首页。服务使用 UID 10001，分别把数据库及设备签发密钥、可回收媒体放在 `data` 和 `cache` 命名卷。只运行一个实例。重启会清理旧媒体任务目录，设备状态保留。缓存默认由应用限制至 4 GiB，保留 2 GiB 数据盘空间。生产环境的独立文件系统配额尚待验证。
+
+`PUBLIC_ORIGIN` 默认为 `https://localhost`，接入反向代理时改成实际外部 HTTPS 来源，包含非默认端口，末尾不加斜杠。仅在本地验证 HTTP 时可用 `PUBLIC_ORIGIN=http://127.0.0.1:8080 DEV_INSECURE_COOKIE=true docker compose up -d api`。上线前恢复安全 Cookie 模式。
+
+`api-smoke.py --online` 额外验证官网公开剧目详情、首集播放计划、榜单、搜索续页与封面。脚本不调用真实剧集的媒体准备接口。`verify` 容器断网，使用合成片验证 MP4 和 HLS 及缓存复用。目标机运行 `docker compose run --rm -T --no-deps -e HGWEB_MEDIA_TEST=0 --entrypoint sh verify /tools/portrait.sh --regression` 可按 Phase 0 的输入摘要和阈值单独回归单路转码，运行时不要与其他转码任务并发。
+
+### 播放范围
+
+SDK 没有给出可靠的音轨和容器信息。预解析不下载媒体，这些信息未知时仅向支持 HLS 的客户端提供转码计划。默认没有配置内容密钥，受保护分集在准备时返回 `422`。取得计划不代表能播放正片。
+
+对自有或获准处理的素材，可在容器外准备只读目录，挂载到容器内并设置 `MEDIA_PROFILE_DIR` 指向它。分集文件 `<分集ID>.json` 的示例为 `{"audio":"aac","container":"mp4"}`，纯视频填 `none`。只有各档位的音轨和容器一致、经核实后才提供此文件。需要本地测试密钥时，使用同目录下的 `<分集ID>.hex`，格式及进程可见性限制见下文。不要把这些文件放入仓库。
+
 ## 构建与隔离测试
 
-本机使用 Go 1.22.5 或更高版本、Python 3.9+。运行竞态测试需要支持 cgo 的编译环境。
+本机使用 Go 1.25.0 或更高版本、Python 3.9+。运行竞态测试需要支持 cgo 的编译环境。
 
 ```sh
 make test
@@ -65,4 +86,4 @@ media_check baseline /samples/representative.mp4 --reserve-mib 512 --timeout 300
 
 所有修改在本地工作区完成。运行测试后提交到 GitHub 的 main 分支。服务器仅对干净检出执行快进拉取，核对目标提交再构建镜像。若测试失败，回到本地修复并重新推送。不要在服务器上编辑受版本控制的文件。将样本、密钥与内部报告放在仓库和站点公开路径之外。
 
-当前阶段通过一次性 Compose 任务运行，不开公网监听。原始报告不随源码公开。验收结果及限制见[阶段记录](docs/phase0-results.md)。
+常驻 API 仅监听宿主机回环地址。诊断使用一次性 Compose 任务。原始报告不随源码公开。验收结果及限制见[阶段记录](docs/phase0-results.md)。
