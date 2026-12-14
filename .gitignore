@@ -1,0 +1,15 @@
+/.cache/
+/bin/
+/reports/
+/samples/
+.env
+.env.*
+!.env.example
+__pycache__/
+.DS_Store
+*.hex
+*.pem
+*.key
+*.mp4
+*.m3u8
+*.ts.tmp

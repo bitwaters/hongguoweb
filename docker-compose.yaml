@@ -1,0 +1,32 @@
+name: hgweb
+x-runtime: &runtime
+  image: hgweb:phase0
+  read_only: true
+  user: "10001:10001"
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 2g
+  cpus: 2
+  tmpfs:
+    - /tmp:size=128m,mode=1777
+  working_dir: /tmp
+
+services:
+  smoke:
+    <<: *runtime
+    build: .
+    network_mode: none
+    command: ["sh", "-ec", "hgweb check --help && python3 -m unittest discover -s /tools && sh /tools/phase0-smoke.sh"]
+  check:
+    <<: *runtime
+    profiles: [authorized]
+    environment:
+      - OHG_API_PROXY
+      - OHG_MEDIA_PROXY
+      - OHG_SIGNER_URL
+    command: ["hgweb", "check", "-episodes", "-"]
+  media:
+    <<: *runtime
+    profiles: [authorized]
+    network_mode: none
+    entrypoint: ["python3", "/tools/phase0.py"]
